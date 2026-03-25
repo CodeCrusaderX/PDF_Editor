@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit — {{ original_filename }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="app-container editor-page">
+        <header class="editor-header">
+            <div class="header-left">
+                <a href="{{ url_for('index') }}" class="back-btn" title="Back to upload">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                </a>
+                <div class="file-badge {{ pdf_type }}">{{ pdf_type | upper }}</div>
+                <h1>{{ original_filename }}</h1>
+            </div>
+            <div class="header-actions">
+                <span class="change-counter" id="changeCounter">0 changes</span>
+                <button class="btn-secondary" id="findReplaceBtn" title="Find & Replace (Ctrl+H)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    Find & Replace
+                </button>
+                <button class="btn-primary" id="downloadBtn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    Download PDF
+                </button>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% if pdf_type == 'esi' %}
+        <!-- ESI Header Info -->
+        <div class="info-bar">
+            <div class="info-item">
+                <label>Employer Code</label>
+                <span>{{ data.header.employer_code }}</span>
+            </div>
+            <div class="info-item">
+                <label>Employer Name</label>
+                <span>{{ data.header.employer_name }}</span>
+            </div>
+            <div class="info-item">
+                <label>Month</label>
+                <span>{{ data.header.month_year }}</span>
+            </div>
+            <div class="info-item">
+                <label>Total Employees</label>
+                <span>{{ data.employees | length }}</span>
+            </div>
+        </div>
+        {% else %}
+        <!-- ECR Header Info -->
+        <div class="info-bar">
+            <div class="info-item">
+                <label>Establishment</label>
+                <span>{{ data.summary.get('establishment_name', data.summary.get('Name of Establishment', '')) }}</span>
+            </div>
+            <div class="info-item">
+                <label>Est. ID</label>
+                <span>{{ data.summary.get('establishment_id', data.summary.get('Establishment Id', '')) }}</span>
+            </div>
+            <div class="info-item">
+                <label>Wage Month</label>
+                <span>{{ data.summary.get('wage_month', data.summary.get('Wage Month', '')) }}</span>
+            </div>
+            <div class="info-item">
+                <label>Total Members</label>
+                <span>{{ data.members | length }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Data Table -->
+        <div class="table-container">
+            <table class="data-table" id="dataTable">
+                <thead>
+                    {% if pdf_type == 'esi' %}
+                    <tr>
+                        <th class="col-narrow">S.No</th>
+                        <th class="col-medium">IP Number</th>
+                        <th class="col-wide">Employee Name</th>
+                        <th class="col-narrow">Days Worked</th>
+                        <th class="col-medium">Monthly Wages</th>
+                        <th class="col-narrow">IsDisable</th>
+                        <th class="col-narrow">Reason</th>
+                        <th class="col-medium">IP Contribution</th>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <th class="col-narrow">Sl.No</th>
+                        <th class="col-medium">UAN</th>
+                        <th class="col-wide">Name (ECR)</th>
+                        <th class="col-wide">Name (UAN Repo)</th>
+                        <th class="col-medium">Gross Wages</th>
+                        <th class="col-medium">EPF Wages</th>
+                        <th class="col-medium">EPS Wages</th>
+                        <th class="col-medium">EDLI Wages</th>
+                        <th class="col-medium">EE Share</th>
+                        <th class="col-medium">EPS Contr.</th>
+                        <th class="col-medium">ER Contr.</th>
+                        <th class="col-narrow">NCP Days</th>
+                        <th class="col-medium">Refunds</th>
+                        <th class="col-narrow">Pension Share</th>
+                        <th class="col-narrow">ER PF Share</th>
+                        <th class="col-narrow">EE Share</th>
+                        <th class="col-narrow">Location</th>
+                    </tr>
+                    {% endif %}
+                </thead>
+                <tbody id="tableBody">
+                    {% if pdf_type == 'esi' %}
+                    {% for emp in data.employees %}
+                    <tr data-index="{{ loop.index0 }}">
+                        <td class="readonly">{{ emp.s_no }}</td>
+                        <td class="editable" data-key="ip_number" data-type="text">{{ emp.ip_number }}</td>
+                        <td class="editable" data-key="employee_name" data-type="text">{{ emp.employee_name }}</td>
+                        <td class="editable" data-key="days_worked" data-type="number">{{ emp.days_worked }}</td>
+                        <td class="editable" data-key="monthly_wages" data-type="number">{{ emp.monthly_wages }}</td>
+                        <td class="editable" data-key="is_disable" data-type="text">{{ emp.is_disable }}</td>
+                        <td class="editable" data-key="reason" data-type="text">{{ emp.reason }}</td>
+                        <td class="editable" data-key="ip_contribution" data-type="number">{{ emp.ip_contribution }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    {% for m in data.members %}
+                    <tr data-index="{{ loop.index0 }}">
+                        <td class="readonly">{{ m.sl_no }}</td>
+                        <td class="editable" data-key="uan" data-type="text">{{ m.uan }}</td>
+                        <td class="editable" data-key="name_ecr" data-type="text">{{ m.name_ecr }}</td>
+                        <td class="editable" data-key="name_uan_repo" data-type="text">{{ m.name_uan_repo }}</td>
+                        <td class="editable" data-key="gross_wages" data-type="number">{{ m.gross_wages }}</td>
+                        <td class="editable" data-key="epf_wages" data-type="number">{{ m.epf_wages }}</td>
+                        <td class="editable" data-key="eps_wages" data-type="number">{{ m.eps_wages }}</td>
+                        <td class="editable" data-key="edli_wages" data-type="number">{{ m.edli_wages }}</td>
+                        <td class="editable" data-key="ee_share" data-type="number">{{ m.ee_share }}</td>
+                        <td class="editable" data-key="eps_contribution" data-type="number">{{ m.eps_contribution }}
+                        </td>
+                        <td class="editable" data-key="er_contribution" data-type="number">{{ m.er_contribution }}</td>
+                        <td class="editable" data-key="ncp_days" data-type="number">{{ m.ncp_days }}</td>
+                        <td class="editable" data-key="refunds" data-type="number">{{ m.refunds }}</td>
+                        <td class="editable" data-key="pension_share" data-type="text">{{ m.pension_share }}</td>
+                        <td class="editable" data-key="er_pf_share" data-type="text">{{ m.er_pf_share }}</td>
+                        <td class="editable" data-key="ee_share_abry" data-type="text">{{ m.ee_share_abry }}</td>
+                        <td class="editable" data-key="posting_location" data-type="text">{{ m.posting_location }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Find & Replace Modal -->
+        <div class="modal-overlay" id="findReplaceModal" style="display:none;">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>Find & Replace</h2>
+                    <button class="modal-close" id="closeFindReplace">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="findInput">Find</label>
+                        <input type="text" id="findInput" placeholder="Text to find..." autofocus>
+                    </div>
+                    <div class="form-group">
+                        <label for="replaceInput">Replace with</label>
+                        <input type="text" id="replaceInput" placeholder="Replacement text...">
+                    </div>
+                    <div class="form-options">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="caseSensitive">
+                            Case sensitive
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="nameColumnsOnly">
+                            Name columns only
+                        </label>
+                    </div>
+                    <div class="find-results" id="findResults"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary" id="findBtn">Find All</button>
+                    <button class="btn-primary" id="replaceAllBtn">Replace All</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hidden form for download -->
+        <form id="downloadForm" action="{{ url_for('download') }}" method="POST" style="display:none;">
+            <input type="hidden" name="file_id" value="{{ file_id }}">
+            <input type="hidden" name="edited_data" id="editedDataInput">
+        </form>
+    </div>
+
+    <script>
+        // Pass data from server
+        const FILE_ID = "{{ file_id }}";
+        const PDF_TYPE = "{{ pdf_type }}";
+        const ORIGINAL_DATA = {{ data_json | safe }};
+    </script>
+    <script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+</body>
+
+</html>
